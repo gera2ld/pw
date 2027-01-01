@@ -141,6 +141,9 @@ Default locations (can be overridden with env vars):
 - `PW_ROOT`: Vault root (default: `~/.config/pw`)
 - `PW_IDENTITIES`: Age identity file (default: `$PW_ROOT/identities`)
 - `PW_DATA_DIR`: Directory where secrets are stored (default: `vault`, resolved relative to `$PW_ROOT` unless an absolute path is given)
+- `PW_DECRYPT_CMD`: Command used to decrypt instead of `age --decrypt -i $PW_IDENTITIES`. It
+  gets the encrypted data on stdin and must write the plaintext to stdout. It is split on
+  whitespace and run without a shell, so quoting isn't supported.
 - `PW_DEBUG`: Enable debug logging
 
 Recipients (age public keys) are configured in `.pw.yml` files. A `.pw.yml` at

@@ -16,6 +16,9 @@ type ConfigType struct {
 	IndexFile  string
 	ConfigFile string
 	Debug      bool
+	// DecryptCommand replaces `age --decrypt -i <Identities>` when set. It gets
+	// the encrypted data on stdin and must write the plaintext to stdout.
+	DecryptCommand []string
 }
 
 func expandHome(path, homeDir string) string {
@@ -60,11 +63,13 @@ func NewConfig() *ConfigType {
 	if !filepath.IsAbs(dataDir) {
 		dataDir = filepath.Join(rootDir, dataDir)
 	}
+	decryptCommand := strings.Fields(os.Getenv("PW_DECRYPT_CMD"))
 	debug := os.Getenv("PW_DEBUG") == "true"
 	if debug {
 		log.Printf("rootDir: %s", rootDir)
 		log.Printf("identities: %s", identities)
 		log.Printf("dataDir: %s", dataDir)
+		log.Printf("decryptCommand: %q", decryptCommand)
 	}
 	return &ConfigType{
 		RootDir:    rootDir,
@@ -74,5 +79,7 @@ func NewConfig() *ConfigType {
 		IndexFile:  filepath.Join(dataDir, "index.dat.age"),
 		ConfigFile: ".pw.yml",
 		Debug:      debug,
+
+		DecryptCommand: decryptCommand,
 	}
 }

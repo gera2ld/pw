@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"os/exec"
 	pathpkg "path"
 	"path/filepath"
@@ -266,13 +267,16 @@ func (d *SecretManager) EncryptData(data string, recipients []string) (string, e
 }
 
 func (d *SecretManager) DecryptData(data string) (string, error) {
-	if d.Config.Identities == "" {
-		return "", errors.New("no identities file provided")
+	var cmd *exec.Cmd
+	if command := d.Config.DecryptCommand; len(command) > 0 {
+		cmd = exec.Command(command[0], command[1:]...)
+		cmd.Stderr = os.Stderr
+	} else {
+		if d.Config.Identities == "" {
+			return "", errors.New("no identities file provided")
+		}
+		cmd = exec.Command("age", "--decrypt", "-i", d.Config.Identities)
 	}
-
-	args := []string{"--decrypt", "-i", d.Config.Identities}
-
-	cmd := exec.Command("age", args...)
 	cmd.Stdin = strings.NewReader(data)
 
 	output, err := cmd.Output()
@@ -836,7 +840,29 @@ func (d *SecretManager) GetSecrets(keys []string) map[string]string {
 	return secrets
 }
 
+// verifyDecryptCommand checks that the decrypt command can read data encrypted
+// to the global recipients, since the identity itself may not be readable.
+func (d *SecretManager) verifyDecryptCommand() error {
+	const probe = "pw-probe"
+	encrypted, err := d.EncryptData(probe, d.UserConfig.GetRecipientsForPath("."))
+	if err != nil {
+		return fmt.Errorf("failed to verify decrypt command: %w", err)
+	}
+	decrypted, err := d.DecryptData(encrypted)
+	if err != nil {
+		return fmt.Errorf("failed to verify decrypt command: %w", err)
+	}
+	if decrypted != probe {
+		return errors.New("failed to verify decrypt command: unexpected output")
+	}
+	return nil
+}
+
 func (d *SecretManager) VerifyIdentities() error {
+	if len(d.Config.DecryptCommand) > 0 {
+		return d.verifyDecryptCommand()
+	}
+
 	cmd := exec.Command("age-keygen", "-y", d.Config.Identities)
 	output, err := cmd.Output()
 	if err != nil {
