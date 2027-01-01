@@ -8,6 +8,9 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: publish
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,11 +28,20 @@ jobs:
         run: |
           VERSION=$(head -n 1 bin/version.txt)
           TAG="v$(head -n 1 bin/version.txt | cut -d- -f1)"
-          if gh release view "$TAG" --repo ${{ github.repository }} &>/dev/null; then
-            gh release delete "$TAG" --yes --cleanup-tag --repo ${{ github.repository }}
-          fi
           gh release create "$TAG" --repo ${{ github.repository }} \
+            --target ${{ github.sha }} \
+            --latest \
             --title "pw $VERSION" \
             bin/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Delete old releases
+        run: |
+          gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts \
+            --json tagName,publishedAt \
+            --jq 'sort_by(.publishedAt) | reverse | .[5:][].tagName' |
+            while read -r tag; do
+              gh release delete "$tag" --yes --cleanup-tag --repo ${{ github.repository }}
+            done
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
