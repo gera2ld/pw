@@ -6,9 +6,11 @@
 # for example after editing the identity or after a failed run.
 #
 # age is used from where it is installed, so it keeps getting updates. That also
-# means a program running as you could replace it to get at the identity.
+# means a program running as you could replace it to get at the identity. With
+# --copy, a copy that only root can change is used instead. It also works if age
+# is in a home folder that _secrets can't enter. Copy again to update it.
 #
-# First time:  sudo ./setup.sh <age-binary>
+# First time:  sudo ./setup.sh [--copy] <age-binary>
 # After that:  sudo ./setup.sh
 set -euo pipefail
 
@@ -22,16 +24,19 @@ can_run_age() { sudo -u "$ACCOUNT" "$age" --version >/dev/null 2>&1; }
 
 [ "$(uname)" = Darwin ] || die "this script is for macOS"
 [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] || die "run with sudo from your own account"
-[ $# -le 1 ] || die "usage: sudo $0 [<age-binary>]"
-for f in identities identities.new secret-decrypt; do
+copy=
+if [ "${1:-}" = --copy ]; then copy=1; shift; fi
+[ $# = 1 ] || { [ $# = 0 ] && [ -z "$copy" ]; } || die "usage: sudo $0 [[--copy] <age-binary>]"
+for f in age age-keygen identities identities.new secret-decrypt; do
   [ ! -L "$DIR/$f" ] && { [ ! -e "$DIR/$f" ] || [ -f "$DIR/$f" ]; } || die "$DIR/$f is not a regular file"
 done
 
 # Without arguments, use the age that an earlier run set up.
 age=${1:-$(sed -n 's/^exec \(.*\) --decrypt -i .*/\1/p' "$DIR/secret-decrypt" 2>/dev/null || true)}
-[ -n "$age" ] || die "age is not set up yet; usage: sudo $0 <age-binary>"
+[ -n "$age" ] || die "age is not set up yet; usage: sudo $0 [--copy] <age-binary>"
 [[ "$age" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "age path must be absolute, without spaces: $age"
 [ -f "$age" ] && [ -x "$age" ] || die "not a program: $age"
+[ ! "$age" -ef "$DIR/age" ] || copy=
 keygen=$(dirname "$age")/age-keygen
 [ -e "$DIR/identities" ] || [ -x "$keygen" ] || die "age-keygen is missing next to $age"
 uid=$(id -u "$ACCOUNT" 2>/dev/null || true)
@@ -56,9 +61,18 @@ dscl . -create "/Users/$ACCOUNT" NFSHomeDirectory /var/empty
 dscl . -create "/Users/$ACCOUNT" UserShell /usr/bin/false
 dscl . -create "/Users/$ACCOUNT" Password '*'
 dscl . -create "/Users/$ACCOUNT" IsHidden 1
-can_run_age || { echo "error: $ACCOUNT can't run $age" >&2; false; }
 
 mkdir -p "$DIR"
+chmod 0755 "$DIR"
+if [ -n "$copy" ]; then
+  install -o root -g wheel -m 0755 "$age" "$DIR/age"
+  [ ! -x "$keygen" ] || install -o root -g wheel -m 0755 "$keygen" "$DIR/age-keygen"
+  age=$DIR/age
+  keygen=$DIR/age-keygen
+  echo "Copied age to $DIR"
+fi
+can_run_age || { echo "error: $ACCOUNT can't run $age; try --copy" >&2; false; }
+
 created=
 # An existing identity is never changed, only its owner and permissions below.
 if [ ! -e "$DIR/identities" ]; then

@@ -153,9 +153,18 @@ creates an identity that only a separate `_secrets` user can read, so decrypting
 `sudo` (your password, or Touch ID on macOS). Read the script first, then:
 
 ```bash
-sudo contrib/<macos|linux>/setup.sh "$(mise which age)"
+# macOS
+sudo contrib/macos/setup.sh "$(mise which age)"
+# Linux
+sudo contrib/linux/setup.sh --copy "$(mise which age)"
+
 export PW_DECRYPT_CMD="sudo -u _secrets /var/db/pw-secrets/secret-decrypt"
 ```
+
+`--copy` uses a copy of `age` that only root can change, kept in `/var/db/pw-secrets`. Use it
+when `_secrets` can't enter your home folder, as on most Linux systems. Run the same command
+again after upgrading `age`. Without it, `age` is used from the path you give, so pick one
+that stays valid after upgrades.
 
 Add the public key it prints to the recipients in `.pw.yml`, and keep an encrypted backup of
 `/var/db/pw-secrets/identities`. To use an identity you already have, replace the new one:
