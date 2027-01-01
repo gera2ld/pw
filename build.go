@@ -44,7 +44,8 @@ func getVersion() string {
 	}
 	hashStr := strings.TrimSpace(string(hash))
 	now := time.Now().UTC()
-	return fmt.Sprintf("%d.%d.%d-%s", now.Year()-2000, now.Month(), now.Day(), hashStr)
+	// The time (UTC, 15:42 -> 1542) keeps versions unique when releasing twice a day.
+	return fmt.Sprintf("%d.%d.%d.%d-%s", now.Year()-2000, now.Month(), now.Day(), now.Hour()*100+now.Minute(), hashStr)
 }
 
 func getItem(name string) Item {
