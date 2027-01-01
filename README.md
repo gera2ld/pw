@@ -146,6 +146,25 @@ Default locations (can be overridden with env vars):
   whitespace and run without a shell, so quoting isn't supported.
 - `PW_DEBUG`: Enable debug logging
 
+### Protecting the identity
+
+By default any program running as you can read the identity file.
+The setup script for [macOS](contrib/macos/setup.sh) or [Linux](contrib/linux/setup.sh)
+copies it to a separate `_secrets` user, so decrypting needs `sudo` (your password, or
+Touch ID on macOS). Read the script first, then:
+
+```bash
+sudo contrib/<macos|linux>/setup.sh <identities-file> "$(mise which age)"
+export PW_DECRYPT_CMD="sudo -u _secrets /var/db/pw-secrets/secret-decrypt"
+```
+
+`sudo -v` unlocks the current terminal for a few minutes and `sudo -k` locks it again. Once
+`pw` works and you have an encrypted backup of the identity, delete the original file.
+The `undo.sh` next to each script reverts the setup.
+
+The setup script is safe to run again, without arguments: it checks everything and fixes
+what is missing or wrong, for example after you edit `/var/db/pw-secrets/identities`.
+
 Recipients (age public keys) are configured in `.pw.yml` files. A `.pw.yml` at
 `$PW_ROOT` acts as the global default, and any `.pw.yml` inside the data directory
 contributes recipients for its folder and all subfolders. Recipients are **unioned**
